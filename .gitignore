@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+
+# Virtual environment
+.venv/
+
+# Test
+.pytest_cache/
+.ruff_cache/
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# markdownlint, shared from dot-files
+.markdownlint.json
+.markdownlintignore

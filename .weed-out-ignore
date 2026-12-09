@@ -1,0 +1,15 @@
+# public-repo-generator <https://github.com/east-van-ai/public-repo-generator>
+# weed-out <https://github.com/east-van-ai/weed-out>
+
+.git/
+.gitattributes
+.github/**/*.yaml
+.gitignore
+.weed-out-ignore
+src/**/*.py
+tests/*.py
+CHANGELOG.md
+docs/DESIGN.md
+LICENSE
+README.md
+pyproject.toml
