@@ -15,6 +15,14 @@ prints this page.
     Ollama's whole reply as it came, done_reason and timings included.
     Every other key goes to Ollama as it is, and Ollama judges it.
 
+--content:
+    With --json, print the reply's text alone, not Ollama's whole
+    reply. Ollama's reply is one message, always from the assistant,
+    and this is that message's content: message.content. It prints as
+    Ollama sent it, with no newline added, so an empty content prints
+    nothing and still exits 0. A reply with no message.content is a
+    failure. Only with --json.
+
 stdin:
     A pipe, a here-string, or a redirect. A terminal and /dev/null hold
     no prompt. Empty stdin is refused, and so is text that is not UTF-8.
@@ -45,7 +53,8 @@ from .errors import ReadinessError
 HELP = "send one turn to a model"
 MODEL_HELP = "the model to run, as 'ollama-turn models' names it"
 JSON_HELP = "read an /api/chat body and print Ollama's whole reply, for programs"
-USAGE = "ollama-turn chat MODEL [--json]"
+CONTENT_HELP = "with --json, print only the reply's message.content"
+USAGE = "ollama-turn chat MODEL [--json [--content]]"
 SLOTS = ("MODEL",)
 
 TEMPERATURE = 0
@@ -119,8 +128,8 @@ def json_body(model, text):
     return {"model": model, **request, "stream": False}
 
 
-def reply_text(reply):
-    """Return the content of a plain reply, ending in exactly one newline."""
+def reply_content(reply):
+    """Return a reply's message.content as Ollama sent it, refusing a reply without one."""
     try:
         content = json.loads(reply)["message"]["content"]
     except KeyError, TypeError:
@@ -129,18 +138,26 @@ def reply_text(reply):
         raise ReadinessError(
             f"Ollama at {ollama.base_url()} sent a reply with no message"
         )
+    return content
+
+
+def reply_text(reply):
+    """Return the content of a plain reply, ending in exactly one newline."""
+    content = reply_content(reply)
     return content if content.endswith("\n") else f"{content}\n"
 
 
 def run(model, parsed):
     """Send stdin to MODEL as one turn and print the reply.
 
-    With --json, stdin is the request body and the reply prints whole.
-    Everything is checked before the first write, so a failure leaves
-    stdout empty.
+    With --json, stdin is the request body and the reply prints whole, or
+    only its message.content under --content. Everything is checked before
+    the first write, so a failure leaves stdout empty.
     """
     text = read_stdin()
-    if parsed.json:
+    if parsed.json and parsed.content:
+        sys.stdout.write(reply_content(ollama.chat(json_body(model, text))))
+    elif parsed.json:
         print(ollama.chat(json_body(model, text)))
     else:
         sys.stdout.write(reply_text(ollama.chat(plain_body(model, text))))

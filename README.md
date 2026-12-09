@@ -6,9 +6,9 @@ One turn with a local model. ollama-turn sends one request to Ollama and
 prints the reply. The conversation, the tools, and the loop stay with
 whoever runs it.
 
-It is the piece md-ask and md-scout share. Each used to carry its own copy
-of the same Ollama client. Now each runs `ollama-turn` the way it runs
-md-outline and md-lines: a command on PATH, with no Python dependency.
+It is built to be run by other programs. A tool that needs a model runs
+`ollama-turn` as a command on PATH. The Ollama client lives in one place,
+and the caller takes on no Python dependency.
 
 ollama-turn writes nothing. It reads stdin, talks to Ollama, and prints.
 It is not an Ollama project. It speaks Ollama's HTTP API, and its JSON is
@@ -57,7 +57,12 @@ CONTEXT is the most a model was trained for. Ollama loads it with a far
 smaller window unless the request asks for more.
 
 A program wants the list, not the page. `models --json` prints Ollama's own
-answer, and fails when Ollama cannot be reached.
+answer, and fails when Ollama cannot be reached. A script that only wants
+the names takes `models --names`: one per line, in the page's order.
+
+```bash
+ollama-turn models --names | grep -x granite4:3b
+```
 
 ## One turn, in plain text
 
@@ -84,8 +89,8 @@ The temperature is 0, so the same prompt gets the same answer.
 `/api/chat` takes, less `model` and `stream`, which ollama-turn fills in.
 The reply is Ollama's whole response, as it came back.
 
-A schema in `format` holds the reply to a shape. This is how md-ask has a
-model pick a line range from an outline. With `req.json`:
+A schema in `format` holds the reply to a shape. Here a model picks a line
+range from an outline. With `req.json`:
 
 ```json
 {
@@ -130,10 +135,25 @@ ollama-turn chat granite4:3b --json < req.json | python3 -m json.tool
 The pick is in `message.content`. `done_reason` says whether the reply was
 cut off, and the timings say what the turn cost.
 
+A caller that wants only the pick adds `--content`. stdout is then
+`message.content` alone, exactly as the model wrote it:
+
+```bash
+ollama-turn chat granite4:3b --json --content < req.json
+```
+
+```json
+{
+  "start": 5,
+  "end": 19
+}
+```
+
 Tools work the same way. Put `tools` in the request, and a reply that
 wants one carries `message.tool_calls`. The caller runs the tool, adds the
 result to `messages`, and sends the next turn. ollama-turn never runs a
-tool and never loops. That is how md-scout drives a model through a file.
+tool and never loops. A caller drives a model through a whole task this
+way, one tool call at a time.
 
 A pipe, a here-string, and a redirect all count as stdin. An empty stdin
 is refused, and so is text that is not UTF-8.

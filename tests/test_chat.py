@@ -204,6 +204,100 @@ def test_json_reply_not_json(run, ollama, stdin):
     )
 
 
+# --json --content: Ollama's body in, message.content alone out.
+
+
+def content_of(run, stdin, *flags):
+    """Run chat --json with FLAGS on one message and return (code, out, err)."""
+    stdin(json.dumps({"messages": MESSAGES}))
+    return run("chat", MODEL, "--json", *flags)
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["Hello.", "two\nlines\n", "Bonjour, ça va? 日本語", '{"a": "b"}'],
+)
+def test_content_prints_message_content_as_sent(run, ollama, stdin, content):
+    """stdout is message.content byte for byte, with no newline added."""
+    ollama.content = content
+    code, out, err = content_of(run, stdin, "--content")
+    assert code == EXIT_OK
+    assert out == content
+    assert err == ""
+
+
+@pytest.mark.parametrize("flags", [("--content",), ()])
+def test_content_sends_the_same_body_as_json(run, ollama, stdin, flags):
+    """--content changes only what prints, never what goes to Ollama."""
+    content_of(run, stdin, *flags)
+    assert ollama.chats == [
+        {
+            "model": MODEL,
+            "messages": MESSAGES,
+            "options": {"temperature": 0},
+            "stream": False,
+        }
+    ]
+
+
+def test_content_flag_order_is_free(run, ollama, stdin):
+    """--content may come before --json."""
+    stdin(json.dumps({"messages": MESSAGES}))
+    code, out, _err = run("chat", MODEL, "--content", "--json")
+    assert code == EXIT_OK
+    assert out == "Hello."
+
+
+def test_content_empty_prints_nothing(run, ollama, stdin):
+    """An empty content is the caller's to judge: nothing on stdout, exit 0."""
+    ollama.content = ""
+    code, out, err = content_of(run, stdin, "--content")
+    assert code == EXIT_OK
+    assert out == ""
+    assert err == ""
+
+
+def test_content_tool_call_prints_nothing(run, ollama, stdin):
+    """A tool call with no text prints nothing and exits 0."""
+    ollama.raw = json.dumps(
+        {
+            "message": {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{"function": {"name": "f", "arguments": {}}}],
+            },
+            "done_reason": "stop",
+        }
+    )
+    code, out, err = content_of(run, stdin, "--content")
+    assert code == EXIT_OK
+    assert out == ""
+    assert err == ""
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"done": true}',
+        '{"message": {"role": "assistant"}}',
+        '{"message": {"role": "assistant", "content": null}}',
+        '{"message": {"role": "assistant", "content": 3}}',
+        '{"message": "hi"}',
+        "[1]",
+    ],
+)
+def test_content_reply_with_no_content(run, ollama, stdin, raw):
+    """A reply without a string message.content is refused, stdout empty."""
+    ollama.raw = raw
+    stdin(json.dumps({"messages": MESSAGES}))
+    refused(
+        run,
+        f"Ollama at {ollama_api.base_url()} sent a reply with no message",
+        "--json",
+        "--content",
+    )
+
+
 # stdin, refused before Ollama is called.
 
 

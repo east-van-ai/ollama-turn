@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Added
+
+- `chat MODEL --json --content` prints only the reply's `message.content`, as Ollama
+  sent it, with no newline added. `--content` without `--json` is a usage error.
+- `models --names` prints the pulled models' names in the page's order.
+
+### Fixed
+
+- An `/api/tags` reply that holds no model names is a line in the `models` page, not
+  a traceback.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

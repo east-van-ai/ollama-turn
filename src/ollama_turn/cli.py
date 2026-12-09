@@ -22,7 +22,8 @@ exit codes:
     0:     success, and documentation
     1:     ollama-turn's own error: Ollama unreachable or refusing, stdin
            missing or unreadable, or a stray argument
-    2:     an unknown command, an unknown option, or a bad value
+    2:     an unknown command, an unknown option, a bad value,
+           --content without --json, or --names with --json
 """
 
 import sys
@@ -131,6 +132,14 @@ def main(argv=None):
 
     if any(extra.startswith("-") for extra in extras):
         parser.parse_args(tokens)  # argparse names the flag better, exit 2
+
+    # argparse has no "requires", so these pairings are checked here, in its voice.
+    if parsed.command == "chat" and parsed.content and not parsed.json:
+        args.command_parser(args.add_chat).error("--content needs --json")
+    if parsed.command == "models" and parsed.names and parsed.json:
+        args.command_parser(args.add_models).error(
+            "--names and --json ask for different outputs"
+        )
 
     paths = args.leading_paths(tokens[1:])
 

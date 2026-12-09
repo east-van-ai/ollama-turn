@@ -88,9 +88,17 @@ def tags():
 def list_models():
     """Return Ollama's entries for the models it has pulled, sorted by name.
 
-    Each entry is a dict as `/api/tags` sends it.
+    Each entry is a dict as `/api/tags` sends it. A reply whose shape holds
+    no names is a readiness error: the reply must be an object, `models` a
+    list when present, and each entry an object with a string `name`.
     """
-    models = json.loads(tags()).get("models", [])
+    reply = json.loads(tags())
+    models = reply.get("models", []) if isinstance(reply, dict) else None
+    if not isinstance(models, list) or not all(
+        isinstance(model, dict) and isinstance(model.get("name"), str)
+        for model in models
+    ):
+        raise ReadinessError(f"Ollama at {base_url()} sent a model list without names")
     return sorted(models, key=lambda model: model["name"])
 
 

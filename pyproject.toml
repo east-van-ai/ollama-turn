@@ -1,6 +1,6 @@
 [project]
 name = "ollama-turn"
-version = "0.1.0"
+version = "0.1.1"
 description = "One turn with a local model through Ollama"
 readme = "README.md"
 authors = [

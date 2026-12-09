@@ -12,6 +12,13 @@ prints this page, then the models under "on this machine:", sorted.
     cannot be reached or refuses, prints nothing, writes one line to
     stderr, and exits nonzero.
 
+--names:
+    For a program, not a person. Prints the names of the models
+    Ollama has pulled, one per line, in the order this page lists
+    them, and nothing else. Nothing pulled prints nothing. When
+    Ollama cannot be reached or refuses, prints nothing, writes one
+    line to stderr, and exits nonzero. Not with --json.
+
 environment:
     OLLAMA_HOST:   where Ollama listens (default: http://localhost:11434,
                    Ollama's own). Ollama's own command reads it too.
@@ -28,12 +35,15 @@ columns:
     A dash in any column means Ollama did not say.
 """
 
+import sys
+
 from . import ollama
 from .errors import ReadinessError
 
 HELP = "see Ollama's models"
 JSON_HELP = "print Ollama's /api/tags reply as it came, for programs"
-USAGE = "ollama-turn models [--json]"
+NAMES_HELP = "print the pulled models' names, one per line, for programs"
+USAGE = "ollama-turn models [--json | --names]"
 SLOTS = ()
 
 HEADING = "on this machine:"
@@ -85,9 +95,14 @@ def on_this_machine():
 
 
 def run(parsed, page):
-    """Print the models page, or with --json Ollama's own reply.
+    """Print the models page, Ollama's own reply under --json, or the names under --names.
 
-    PAGE returns the page text. A failure under --json is raised, not
-    printed, so it exits 1.
+    PAGE returns the page text. A failure under --json or --names is raised,
+    not printed, so it exits 1.
     """
-    print(ollama.tags() if parsed.json else page())
+    if parsed.names:
+        sys.stdout.write(
+            "".join(f"{model['name']}\n" for model in ollama.list_models())
+        )
+    else:
+        print(ollama.tags() if parsed.json else page())

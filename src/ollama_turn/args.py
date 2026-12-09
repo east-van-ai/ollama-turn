@@ -46,6 +46,7 @@ def add_chat(subparsers):
     group = chat.add_argument_group("arguments")
     group.add_argument("model", nargs="?", metavar="MODEL", help=cli_chat.MODEL_HELP)
     chat.add_argument("--json", action="store_true", help=cli_chat.JSON_HELP)
+    chat.add_argument("--content", action="store_true", help=cli_chat.CONTENT_HELP)
     return chat
 
 
@@ -55,6 +56,7 @@ def add_models(subparsers):
         "models", help=cli_models.HELP, usage=cli_models.USAGE, allow_abbrev=False
     )
     models.add_argument("--json", action="store_true", help=cli_models.JSON_HELP)
+    models.add_argument("--names", action="store_true", help=cli_models.NAMES_HELP)
     return models
 
 
@@ -88,7 +90,12 @@ def build_parser():
     return parser
 
 
+def command_parser(add_command):
+    """Return one command's own parser, standing alone, for its help and its errors."""
+    subparsers = argparse.ArgumentParser(prog=PROG, **MONOCHROME).add_subparsers()
+    return add_command(subparsers)
+
+
 def command_help(add_command):
     """Return one command's own `--help` text, as argparse prints it."""
-    subparsers = argparse.ArgumentParser(prog=PROG, **MONOCHROME).add_subparsers()
-    return add_command(subparsers).format_help()
+    return command_parser(add_command).format_help()

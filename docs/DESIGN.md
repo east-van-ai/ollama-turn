@@ -6,12 +6,12 @@ stay with the caller.
 
 ## The model
 
-Two tools needed the same Ollama client. md-ask has a model pick a line
-range from an outline, in one schema-held turn. md-scout drives a model
-through a file, one tool call at a time, in a loop it runs itself. Both
-shapes are a single non-streamed `/api/chat` request. ollama-turn is that
-request, as a command on PATH. A caller runs it as it runs md-outline and
-md-lines, with no Python dependency between them.
+Tools that work with a local model need the same Ollama client. One kind
+has a model answer once, held to a schema. Another drives a model through
+a task, one tool call at a time, in a loop it runs itself. Both shapes are
+a single non-streamed `/api/chat` request. ollama-turn is that request, as
+a command on PATH. A caller runs it like any other command, with no Python
+dependency between them.
 
 ollama-turn is not an Ollama project. It speaks Ollama's HTTP API, and
 its JSON is Ollama's own.
@@ -40,7 +40,8 @@ model. A field an older Ollama leaves out prints a dash.
 
 A command word typed alone is documentation, so it never fails. The
 `models` page reports Ollama down, or nothing pulled, as a line in the
-page.
+page. So does a reply with no names in it, such as a list where Ollama
+sends an object.
 
 ## Two forms
 
@@ -55,8 +56,34 @@ whole reply, `done_reason` and timings included. A caller needs
 the counts to see what a turn cost. A wrapped or trimmed reply would
 hide one of them.
 
+`chat MODEL --json --content` keeps `--json`'s request and prints only
+the reply's `message.content`. Ollama's `/api/chat` reply is one
+message, always from the assistant, so the content is the payload. A
+caller that sends a schema or tools but wants only the text reads stdout
+as it reads the plain form. It never learns Ollama's reply shape, and
+keeps three channels: the exit code, stdout, and one stderr line.
+ollama-turn already knows Ollama's shapes, so the unpacking lives here,
+once. Each caller unpacking it would repeat the same code and its
+failure handling. A shared Python module would break what the command
+boundary gives: a caller that imports nothing and runs on an older
+Python.
+
+The flag names what the caller gets, and the page names where it lives.
+`--content` without `--json` is a usage error. The plain form already
+prints only the content, and a flag that does nothing is a mistake.
+
 `models --json` follows the same rule: Ollama's `/api/tags` reply as it
 came, in Ollama's order.
+
+`models --names` does for the model list what `--content` does for a
+reply. It prints the pulled names, one per line, in the order the page
+lists them, so a caller neither reads `/api/tags` nor sorts it. The
+page and `--names` take the names from one sorted list, so the two
+cannot drift. Plain lines, not JSON: an Ollama name holds no space or
+newline, and a shell reads lines with no parser. The flag stands alone
+rather than riding `--json`. `models` has no input side, so `--json`
+there only describes the output, and `--json --names` would read as
+JSON that is not JSON. The two together are a usage error.
 
 **The flag picks the form. stdin is never sniffed.** A plain prompt may
 start with `{`, and guessing would turn it into a request.
@@ -87,9 +114,9 @@ would also refuse the next key Ollama adds. Ollama 0.33.3, probed:
 
 ## Temperature
 
-Temperature is 0 unless the request sets `options.temperature`. Both
-callers rely on it: the same prompt gets the same answer, and md-ask's
-probe scores were taken at 0.
+Temperature is 0 unless the request sets `options.temperature`. Callers
+rely on it: the same prompt gets the same answer, so a score measured
+against a model can be measured again.
 
 It is merged, never replacing the caller's `options`. A request that
 sets only `num_ctx` keeps it and gains temperature 0. A missing or null
@@ -109,9 +136,8 @@ with no stdin hand a program.
 Whitespace alone counts as empty. A blank prompt is always a mistake,
 and under `--json` it would only fail later as bad JSON.
 
-Text that is not UTF-8 is refused with the line it sits on, as md-outline
-refuses a file. A guessed decoding would hand the model different text
-than the caller meant.
+Text that is not UTF-8 is refused with the line it sits on. A guessed
+decoding would hand the model different text than the caller meant.
 
 ## Replies
 
@@ -122,6 +148,12 @@ asked for.
 
 The plain form prints `message.content` with one trailing newline,
 unless the content already ends in one.
+
+`--content` adds no newline. Its output is a program's payload, and an
+added byte would change what the model wrote. So an empty content, as in
+a tool call with no text, prints nothing and exits 0. A reply with no
+`message.content`, or one that is not a string, is a failure: there is
+nothing to print as sent.
 
 ## Where Ollama is
 
@@ -141,11 +173,12 @@ left empty. The reply is printed only once it is whole, so a failure
 never leaves half a reply behind.
 
 - **0:** the reply is on stdout, or a page was printed.
-- **1:** ollama-turn's own error. Ollama is unreachable, refuses, or
-  stays silent past the timeout. stdin is missing, empty, not UTF-8, or
-  not a request. An argument is missing or stray.
-- **2:** argparse's own. An unknown command, an unknown option, or a bad
-  value.
+- **1:** ollama-turn's own error. Ollama is unreachable, refuses, stays
+  silent past the timeout, or sends a reply that holds no answer. stdin
+  is missing, empty, not UTF-8, or not a request. An argument is missing
+  or stray.
+- **2:** argparse's own. An unknown command, an unknown option, a bad
+  value, `--content` without `--json`, or `--names` with `--json`.
 
 An HTTP refusal carries Ollama's own detail, so a missing model reads
 as Ollama's 404. The hint "Is it running? OLLAMA_HOST sets the address."
@@ -153,10 +186,10 @@ appears on the unreachable line alone.
 
 **No exit code says which stage failed.** The same failure is readiness
 in one caller and runtime in another. A model missing at startup means
-md-ask is not set up. Ollama dying mid-loop means md-scout lost its
-turn. Each caller judges the stage itself. The pages tell callers to
-check for nonzero, never for 1, so a code can be split later without
-breaking them.
+a one-shot caller is not set up. Ollama dying mid-loop means a looping
+caller lost its turn. Each caller judges the stage itself. The pages tell
+callers to check for nonzero, never for 1, so a code can be split later
+without breaking them.
 
 ## Use of AI
 

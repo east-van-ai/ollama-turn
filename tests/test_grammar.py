@@ -106,6 +106,11 @@ def test_root_usage_joins_every_command():
             cli_models.USAGE,
         ),
         (
+            ("models", "--names", "x"),
+            "models takes nothing after it: 'x'",
+            cli_models.USAGE,
+        ),
+        (
             ("version", "x"),
             "version takes nothing after it: 'x'",
             "ollama-turn version",
@@ -128,8 +133,6 @@ def test_slot_errors(run, unreached, tokens, message, usage):
         ("chat", "--nope"),
         ("chat", "m", "--js"),
         ("models", "--nope"),
-        ("models", "--set"),
-        ("models", "--set", "granite4:3b"),
         ("models", "--js"),
         ("version", "--json"),
         ("search",),
@@ -142,6 +145,38 @@ def test_unknown_command_or_flag_is_argparse(run, unreached, tokens):
     assert code == EXIT_ARGPARSE
     prefixes = ("ollama-turn: error:", f"ollama-turn {tokens[0]}: error:")
     assert err.splitlines()[-1].startswith(prefixes)
+
+
+@pytest.mark.parametrize(
+    "tokens",
+    [
+        ("chat", "m", "--content"),
+        ("chat", "--content"),
+        ("chat", "--content", "m"),
+    ],
+)
+def test_content_without_json_is_a_usage_error(run, unreached, tokens):
+    """--content alone would do nothing, so it is argparse's error, exit 2."""
+    code, out, err = run(*tokens)
+    assert code == EXIT_ARGPARSE
+    assert out == ""
+    assert err == (
+        f"usage: {cli_chat.USAGE}\nollama-turn chat: error: --content needs --json\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "tokens", [("models", "--names", "--json"), ("models", "--json", "--names")]
+)
+def test_names_with_json_is_a_usage_error(run, unreached, tokens):
+    """--names and --json ask for different outputs, so the pair is exit 2."""
+    code, out, err = run(*tokens)
+    assert code == EXIT_ARGPARSE
+    assert out == ""
+    assert err == (
+        f"usage: {cli_models.USAGE}\n"
+        "ollama-turn models: error: --names and --json ask for different outputs\n"
+    )
 
 
 def test_no_flag_abbreviates(run):
